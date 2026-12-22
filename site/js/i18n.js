@@ -1,6 +1,6 @@
 const S = {
   en: {
-    newTopic: '+ New topic', settings: 'Settings', askTitle: 'Start a literature review',
+    newTopic: '+ New topic', tutorial: 'Tutorial', needKeyTut: 'New here? Follow the setup tutorial to get your free keys.', settings: 'Settings', askTitle: 'Start a literature review',
     askHelp: 'Describe the topic or question you are interested in. You will review and edit a research brief before any search runs.',
     question: 'Topic or research question', questionPh: 'e.g. How can coral reefs be protected from bleaching under climate change?',
     seeds: 'Seed papers (optional, recommended)', seedsHelp: 'One per line: DOI, doi.org link, or exact title of papers you already know are on target. The search expands from these.',
@@ -25,7 +25,7 @@ const S = {
     peerNote: 'Only peer-reviewed journal articles and reviews from OpenAlex are used. Every citation links to its source.',
     sGemini: 'Gemini API key', sGeminiHelp: 'Free key from Google AI Studio (aistudio.google.com/apikey). Stored only in this browser.',
     sModel: 'Gemini model', sLoadModels: 'Load models', sLang: 'Language', sOA: 'OpenAlex API key (optional, recommended)',
-    sOAHelp: 'Without a key OpenAlex allows only a small shared daily budget. Free key: openalex.org/settings/api',
+    sOAHelp: 'Without a key OpenAlex allows only a small shared daily budget. Free key: openalex.org/settings/api-key',
     sGH: 'GitHub token for history sync (optional)', sGHHelp: 'Fine-grained token with Contents: read & write on the sync repo only. Stored only in this browser.',
     sRepo: 'Sync repo (owner/name)', sRepoHelp: 'Can be a separate private repo, so reviews stay private while the site is public.', sBranch: 'Branch',
     save: 'Save', close: 'Close', export: 'Export all (JSON)', import: 'Import JSON', syncNow: 'Sync now', synced: 'Synced', syncFail: 'Sync failed',
@@ -35,7 +35,7 @@ const S = {
     errorTitle: 'Something went wrong',
   },
   'zh-TW': {
-    newTopic: '+ 新課題', settings: '設定', askTitle: '開始一份文獻綜述',
+    newTopic: '+ 新課題', tutorial: '教學', needKeyTut: '第一次使用？跟著設定教學取得免費金鑰。', settings: '設定', askTitle: '開始一份文獻綜述',
     askHelp: '描述你感興趣的課題或問題。搜尋前你可以先檢查並修改研究簡報。',
     question: '課題或研究問題', questionPh: '例：在氣候變遷下如何保護珊瑚礁免於白化？',
     seeds: '種子論文（選填，建議提供）', seedsHelp: '每行一篇：DOI、doi.org 連結，或你確定切題的論文完整標題。搜尋會從這些論文延伸。',
@@ -60,7 +60,7 @@ const S = {
     peerNote: '只使用 OpenAlex 中經同行評審的期刊論文與綜述。每個引用都附出處連結。',
     sGemini: 'Gemini API 金鑰', sGeminiHelp: '在 Google AI Studio（aistudio.google.com/apikey）免費取得。只儲存在此瀏覽器。',
     sModel: 'Gemini 模型', sLoadModels: '載入模型', sLang: '語言', sOA: 'OpenAlex API 金鑰（選填，建議）',
-    sOAHelp: '沒有金鑰時 OpenAlex 每日只有少量共用額度。免費金鑰：openalex.org/settings/api',
+    sOAHelp: '沒有金鑰時 OpenAlex 每日只有少量共用額度。免費金鑰：openalex.org/settings/api-key',
     sGH: '同步紀錄用 GitHub token（選填）', sGHHelp: 'Fine-grained token，只給同步 repo 的 Contents 讀寫權限。只儲存在此瀏覽器。',
     sRepo: '同步 repo（owner/name）', sRepoHelp: '可以是另一個私人 repo，網站公開但綜述保持私密。', sBranch: '分支',
     save: '儲存', close: '關閉', export: '匯出全部（JSON）', import: '匯入 JSON', syncNow: '立即同步', synced: '已同步', syncFail: '同步失敗',
@@ -70,6 +70,7 @@ const S = {
     errorTitle: '發生錯誤',
   },
 };
-let lang = 'en';
-export const setLang = l => { lang = S[l] ? l : 'en'; document.documentElement.lang = lang; };
-export const t = k => S[lang][k] ?? S.en[k] ?? k;
+let lang_ = 'en';
+export const setLang = l => { lang_ = S[l] ? l : 'en'; document.documentElement.lang = lang_; };
+export const lang = () => lang_;
+export const t = k => S[lang_][k] ?? S.en[k] ?? k;

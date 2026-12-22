@@ -15,8 +15,8 @@
 ## Build and preview
 - `scripts/build.sh` turns `site/` into `_site/` (gitignored). CI and local preview both call it,
   so local preview matches the deployed site. Any future build step goes in this script.
-- `scripts/preview.sh [port]` builds, then serves `_site/` under `/PaperDiscovery/` with
-  `python3 -m http.server`, mirroring the Pages URL path so path bugs show up locally.
+- `scripts/preview.sh [port]` serves `site/` directly under `/PaperDiscovery/` with `python3 -m http.server`,
+  mirroring the Pages URL path. Edits show on reload. (Valid only while `build.sh` is a plain copy.)
 - Manual deploy: Actions tab → "Deploy site to GitHub Pages" → Run workflow (`workflow_dispatch`).
 
 ## Code layout (no framework, no build step; native ES modules)
@@ -28,6 +28,9 @@
 - `site/js/render.js`: section renderers; all untrusted text passes through `esc()`.
 - `site/js/store.js`: settings (localStorage), topics (IndexedDB), GitHub sync (`reviews/<id>.json`).
 - `site/js/i18n.js`: UI strings, `en` and `zh-TW`.
+- `site/js/tutorial.js`: setup tutorial (Gemini, OpenAlex, GitHub sync keys) with inline Test & save;
+  shown automatically when no Gemini key is set. OpenAlex keys can be requested by email via
+  `POST https://api.openalex.org/api-keys` (user enters their own email; key works after they click the link).
 
 ## Gotchas
 - OpenAlex: `search` costs ~$0.001, filter/list calls ~$0.0001; no-key budget is $0.10/day shared per IP.

@@ -4,6 +4,9 @@ import * as oa from './openalex.js';
 import { listModels } from './llm.js';
 import { draftBrief, runReview } from './pipeline.js';
 import * as R from './render.js';
+import { tutorialView, handlers as tutHandlers } from './tutorial.js';
+
+const TUTORIAL = '__tutorial';
 
 const $ = s => document.querySelector(s);
 const esc = R.esc;
@@ -50,14 +53,15 @@ async function pullRemote() {
 function render() {
   document.title = 'Paper Discovery';
   $('#btn-settings').textContent = '⚙️ ' + t('settings');
+  $('#btn-tutorial').textContent = '📖 ' + t('tutorial');
   $('#tabs').innerHTML = topics.map(tp => `<button class="tab ${tp.id === activeId ? 'active' : ''}" data-tab="${tp.id}" title="${esc(tp.question)}">${busy.has(tp.id) ? '⏳ ' : tp.status === 'error' ? '⚠️ ' : ''}${esc(tp.title || 'Untitled')}</button>`).join('')
     + `<button class="tab new ${activeId === null ? 'active' : ''}" data-tab="">${t('newTopic')}</button>`;
   const topic = topics.find(x => x.id === activeId);
-  $('#main').innerHTML = topic ? topicView(topic) : newView();
+  $('#main').innerHTML = activeId === TUTORIAL ? tutorialView(settings) : topic ? topicView(topic) : newView();
 }
 
 function newView() {
-  return `${settings.geminiKey ? '' : `<div class="notice">🔑 ${t('needKey')} <button data-act="settings">${t('settings')}</button></div>`}
+  return `${settings.geminiKey ? '' : `<div class="notice">🔑 ${t('needKeyTut')} <button class="primary" data-act="tutorial">📖 ${t('tutorial')}</button></div>`}
   ${topics.length ? '' : `<p class="lead">${t('welcome')}</p>`}
   <section class="card form">
     <h2>${t('askTitle')}</h2><p class="muted">${t('askHelp')}</p>
@@ -175,7 +179,7 @@ const findTopic = () => topics.find(x => x.id === activeId);
 async function doDraft() {
   const question = $('#q').value.trim();
   if (!question) return $('#q').focus();
-  if (!settings.geminiKey) return openSettings();
+  if (!settings.geminiKey) { activeId = TUTORIAL; return render(); }
   const status = $('#new-status');
   const btn = document.querySelector('[data-act="draft"]');
   btn.disabled = true; btn.textContent = t('drafting');
@@ -236,6 +240,16 @@ document.addEventListener('click', async e => {
   const tp = findTopic();
   switch (el.dataset.act) {
     case 'settings': return openSettings();
+    case 'tutorial': activeId = TUTORIAL; render(); window.scrollTo(0, 0); return;
+    case 'tut-done': activeId = null; render(); window.scrollTo(0, 0); return;
+    case 'tut-gemini': case 'tut-oa': case 'tut-oa-email': case 'tut-gh': {
+      el.disabled = true;
+      try {
+        const patch = await tutHandlers[el.dataset.act]();
+        if (patch) { settings = { ...settings, ...patch }; store.saveSettings(settings); oa.setOpenAlexKey(settings.openalexKey); if (patch.githubToken) pullRemote(); }
+      } catch (err) { alert(err.message); }
+      el.disabled = false; return;
+    }
     case 'draft': return doDraft();
     case 'add-field': $('#b-fields').insertAdjacentHTML('beforeend', fieldRow({ name: '', angle: '', queries: [] })); return;
     case 'rm-field': el.closest('.field-row').remove(); return;
@@ -251,6 +265,7 @@ function openSettings() {
   const d = $('#settings');
   d.innerHTML = `<form method="dialog" class="form">
     <h2>⚙️ ${t('settings')}</h2>
+    <p><button type="button" value="cancel" id="s-tut">📖 ${t('tutorial')}</button></p>
     <label>${t('sGemini')}<input id="s-gk" type="password" autocomplete="off" value="${esc(settings.geminiKey)}"><small>${t('sGeminiHelp')}</small></label>
     <div class="row"><label>${t('sModel')}<input id="s-model" list="s-models" value="${esc(settings.geminiModel)}"><datalist id="s-models"></datalist></label>
       <button type="button" id="s-load">${t('sLoadModels')}</button></div>
@@ -267,6 +282,7 @@ function openSettings() {
     <div class="actions end"><button value="cancel">${t('close')}</button><button class="primary" id="s-save" value="save">${t('save')}</button></div>
   </form>`;
   $('#s-lang').value = settings.lang;
+  $('#s-tut').onclick = () => { d.close(); activeId = TUTORIAL; render(); };
   $('#s-load').onclick = async () => {
     try { const ms = await listModels($('#s-gk').value.trim()); $('#s-models').innerHTML = ms.map(m => `<option value="${esc(m)}">`).join(''); $('#s-status').textContent = ms.join(', '); }
     catch (err) { $('#s-status').textContent = err.message; }
@@ -299,7 +315,7 @@ function applySettings() {
 (async () => {
   topics = await store.listTopics();
   for (const tp of topics) if (tp.status === 'running') { tp.status = tp.run?.sections?.foundations ? 'done' : 'brief'; tp.error = 'Interrupted (page was closed during the run). Re-run to finish.'; await store.putTopic(tp); }
-  activeId = topics.at(-1)?.id ?? null;
+  activeId = topics.at(-1)?.id ?? (settings.geminiKey ? null : TUTORIAL);
   render();
   pullRemote();
 })();

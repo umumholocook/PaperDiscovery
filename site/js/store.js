@@ -1,17 +1,11 @@
 // Persistence: settings in localStorage, topics in IndexedDB, optional GitHub sync.
 const SETTINGS_KEY = 'pd.settings';
 
-export function defaultSyncRepo() {
-  const m = location.hostname.match(/^([^.]+)\.github\.io$/);
-  const repo = location.pathname.split('/').filter(Boolean)[0];
-  return m && repo ? `${m[1]}/${repo}` : '';
-}
-
 export function loadSettings() {
   const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
   return {
     geminiKey: '', geminiModel: 'gemini-2.5-flash', lang: 'en',
-    openalexKey: '', githubToken: '', syncRepo: defaultSyncRepo(), syncBranch: 'main',
+    openalexKey: '', githubToken: '', syncRepo: '', syncBranch: 'main',
     ...s,
   };
 }
