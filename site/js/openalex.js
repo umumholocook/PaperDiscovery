@@ -9,9 +9,8 @@ export const setOpenAlexKey = k => { apiKey = (k || '').trim(); };
 async function get(path, params = {}) {
   const u = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') u.searchParams.set(k, v);
-  if (apiKey) u.searchParams.set('api_key', apiKey);
   for (let attempt = 0; ; attempt++) {
-    const r = await fetch(u);
+    const r = await fetch(u, apiKey ? { headers: { Authorization: `Bearer ${apiKey}` } } : undefined);
     if (r.status === 429 && attempt < 2) { await new Promise(x => setTimeout(x, 2000 * (attempt + 1))); continue; }
     if (r.status === 404) return null;
     if (!r.ok) {

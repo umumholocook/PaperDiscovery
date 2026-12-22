@@ -1,15 +1,40 @@
 // Persistence: settings in localStorage, topics in IndexedDB, optional GitHub sync.
+// Settings: non-secret prefs in localStorage ('pd.settings'); keys in 'pd.keys', kept in
+// localStorage when "remember keys" is on, otherwise in sessionStorage (gone when the tab closes).
 const SETTINGS_KEY = 'pd.settings';
+const KEYS_KEY = 'pd.keys';
+const SECRETS = ['geminiKey', 'openalexKey', 'githubToken'];
 
 export function loadSettings() {
-  const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-  return {
-    geminiKey: '', geminiModel: 'gemini-2.5-flash', lang: 'en',
+  const prefs = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+  // Migrate: older versions kept keys inside pd.settings.
+  const legacy = Object.fromEntries(SECRETS.filter(k => prefs[k]).map(k => [k, prefs[k]]));
+  const keys = { ...legacy, ...JSON.parse(localStorage.getItem(KEYS_KEY) || sessionStorage.getItem(KEYS_KEY) || '{}') };
+  const s = {
+    geminiKey: '', geminiModel: 'gemini-2.5-flash', lang: 'en', rememberKeys: true,
     openalexKey: '', githubToken: '', syncRepo: '', syncBranch: 'main',
-    ...s,
+    ...prefs, ...keys,
   };
+  if (Object.keys(legacy).length) saveSettings(s);
+  return s;
 }
-export function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+
+export function saveSettings(s) {
+  const prefs = { ...s }, keys = {};
+  for (const k of SECRETS) { if (s[k]) keys[k] = s[k]; delete prefs[k]; }
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(prefs));
+  const [keep, drop] = s.rememberKeys ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
+  keep.setItem(KEYS_KEY, JSON.stringify(keys));
+  drop.removeItem(KEYS_KEY);
+}
+
+export function forgetKeys(s) {
+  localStorage.removeItem(KEYS_KEY);
+  sessionStorage.removeItem(KEYS_KEY);
+  const out = { ...s };
+  for (const k of SECRETS) out[k] = '';
+  return out;
+}
 
 let dbp;
 function db() {

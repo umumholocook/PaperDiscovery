@@ -2,7 +2,7 @@
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 export async function listModels(key) {
-  const r = await fetch(`${BASE}/models?pageSize=200&key=${encodeURIComponent(key)}`);
+  const r = await fetch(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
   if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const d = await r.json();
   return (d.models || [])
@@ -20,8 +20,8 @@ export async function generateJSON({ key, model, system, prompt, onWait }) {
     generationConfig: { responseMimeType: 'application/json', temperature: 0.3 },
   };
   for (let attempt = 0; ; attempt++) {
-    const r = await fetch(`${BASE}/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    const r = await fetch(`${BASE}/models/${model}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body),
     });
     if ((r.status === 429 || r.status >= 500) && attempt < 4) {
       let wait = 15000 * (attempt + 1);

@@ -7,7 +7,7 @@ const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">$
 
 const TXT = {
   en: {
-    title: 'Setup tutorial', intro: 'Three free keys power this site. Each is stored only in this browser and never leaves it except to the service it belongs to. Steps 1–3 take about 5 minutes; step 4 is optional.',
+    title: 'Setup tutorial', intro: 'Three free keys power this site. Each is stored only in this browser and is sent only to the service it belongs to. On a shared computer, turn off “Remember keys” in Settings. Steps 1–3 take about 5 minutes; step 4 is optional.',
     s1: 'Google account', s1body: `You need a Google account to get a Gemini key. If you use Gmail you already have one. Otherwise create one at ${link('https://accounts.google.com/signup')}.`,
     s2: 'Gemini API key (the AI)', s2steps: [
       `Open ${link('https://aistudio.google.com/apikey')} and sign in with your Google account.`,
@@ -15,6 +15,15 @@ const TXT = {
       'Click <b>Create API key</b>. If asked for a project, let it create a default one.',
       'Copy the key (it starts with <code>AIza</code>), paste it below, and click <b>Test &amp; save</b>.',
     ], s2note: 'The free tier needs no credit card. It has per-minute limits, so the site waits and retries when they are hit. Google may use free-tier prompts to improve its products, so avoid unpublished or confidential material. Not available in every country.',
+    rTitle: 'Recommended: lock the key to this site (2 minutes)', rIntro: 'A restricted key only works for Gemini and only from this website, so a copied key is useless elsewhere.',
+    rSteps: [
+      `Open ${link('https://console.cloud.google.com/apis/credentials')} with the same Google account. Pick the project AI Studio created (top bar).`,
+      'Under <b>API keys</b>, click the key you created.',
+      '<b>Application restrictions</b> → <b>Websites</b> → <b>Add</b> → enter {origin} → Done.',
+      '<b>API restrictions</b> → <b>Restrict key</b> → tick <b>Generative Language API</b> → OK.',
+      'Click <b>Save</b>. Changes can take up to 5 minutes; then click <b>Test &amp; save</b> above again.',
+    ],
+    rNote: 'Browsers send only the site’s origin to Google, so enter the origin with /* exactly as shown, not the full page path. For local preview also add http://localhost:8000/*.',
     s3: 'OpenAlex API key (the paper database)', s3intro: 'Searching works without a key, but the keyless budget is about 100 searches a day shared by everyone on your network. A free key gives you your own, 10× larger budget.',
     s3a: 'Option A: get a key by email (easiest)', s3abody: 'Enter your email. OpenAlex emails you a link titled “Activate your OpenAlex API key”. The key is saved here now and starts working after you click that link.',
     s3b: 'Option B: through the website', s3bsteps: [
@@ -40,7 +49,7 @@ const TXT = {
     configured: 'configured',
   },
   'zh-TW': {
-    title: '設定教學', intro: '這個網站需要三把免費金鑰。金鑰只存在這個瀏覽器，除了傳給對應的服務外不會外流。步驟 1–3 約 5 分鐘，步驟 4 可略過。',
+    title: '設定教學', intro: '這個網站需要三把免費金鑰。金鑰只存在這個瀏覽器，且只會傳給對應的服務。共用電腦請在「設定」中關閉「記住金鑰」。步驟 1–3 約 5 分鐘，步驟 4 可略過。',
     s1: 'Google 帳號', s1body: `取得 Gemini 金鑰需要 Google 帳號。有 Gmail 就已經有了；沒有的話到 ${link('https://accounts.google.com/signup')} 建立。`,
     s2: 'Gemini API 金鑰（AI）', s2steps: [
       `打開 ${link('https://aistudio.google.com/apikey')}，用 Google 帳號登入。`,
@@ -48,6 +57,15 @@ const TXT = {
       '點 <b>Create API key</b>。若要求選擇專案，讓它建立預設專案即可。',
       '複製金鑰（開頭是 <code>AIza</code>），貼到下方並點 <b>測試並儲存</b>。',
     ], s2note: '免費方案不需信用卡，但有每分鐘次數限制，遇到時網站會自動等待重試。Google 可能用免費方案的內容改進產品，請避免輸入未發表或機密資料。部分國家無法使用。',
+    rTitle: '建議：把金鑰鎖定在此網站（2 分鐘）', rIntro: '限制後金鑰只能用於 Gemini，且只能從這個網站使用，即使被複製也無法在別處使用。',
+    rSteps: [
+      `用同一個 Google 帳號打開 ${link('https://console.cloud.google.com/apis/credentials')}，在上方選擇 AI Studio 建立的專案。`,
+      '在 <b>API keys</b> 下點你建立的金鑰。',
+      '<b>Application restrictions</b> → <b>Websites</b> → <b>Add</b> → 輸入 {origin} → Done。',
+      '<b>API restrictions</b> → <b>Restrict key</b> → 勾選 <b>Generative Language API</b> → OK。',
+      '點 <b>Save</b>。最多需 5 分鐘生效，之後再點上方的 <b>測試並儲存</b>。',
+    ],
+    rNote: '瀏覽器只會把網站來源（origin）傳給 Google，所以請照上面輸入「origin/*」，不要填完整頁面路徑。本機預覽請另外加入 http://localhost:8000/*。',
     s3: 'OpenAlex API 金鑰（論文資料庫）', s3intro: '沒有金鑰也能搜尋，但免金鑰額度每天約 100 次搜尋，且與同網路的所有人共用。免費金鑰給你獨立、大 10 倍的額度。',
     s3a: '方法 A：用 email 取得（最簡單）', s3abody: '輸入你的 email。OpenAlex 會寄一封標題為「Activate your OpenAlex API key」的信。金鑰會先存在這裡，點信中連結後即生效。',
     s3b: '方法 B：透過網站', s3bsteps: [
@@ -84,7 +102,8 @@ export function tutorialView(s) {
     <div class="tstep"><h3><span class="num">2</span> ${T('s2')} ${done(!!s.geminiKey)}</h3>${steps(T('s2steps'))}
       <div class="row form"><label>${t('sGemini')}<input id="tut-gk" type="password" autocomplete="off" value="${esc(s.geminiKey)}" placeholder="AIza…"></label>
       <button class="primary" data-act="tut-gemini">${T('test')}</button></div><div id="tut-gk-msg" class="msg"></div>
-      <p class="muted small">${T('s2note')}</p></div>
+      <p class="muted small">${T('s2note')}</p>
+      <details class="restrict"><summary><b>🔒 ${T('rTitle')}</b></summary><p>${T('rIntro')}</p>${steps(T('rSteps').map(x => x.replace('{origin}', `<code>${esc(location.origin)}/*</code>`)))}<p class="muted small">${T('rNote')}</p></details></div>
     <div class="tstep"><h3><span class="num">3</span> ${T('s3')} ${done(!!s.openalexKey)}</h3><p>${T('s3intro')}</p>
       <h4>${T('s3a')}</h4><p>${T('s3abody')}</p>
       <div class="row form"><label>${T('email')}<input id="tut-email" type="email" autocomplete="email"></label>
@@ -114,7 +133,7 @@ export const handlers = {
   async 'tut-oa'() {
     const key = document.getElementById('tut-oa').value.trim();
     if (!key) return null;
-    const r = await fetch(`https://api.openalex.org/works?per_page=1&select=id&api_key=${encodeURIComponent(key)}`);
+    const r = await fetch('https://api.openalex.org/works?per_page=1&select=id', { headers: { Authorization: `Bearer ${key}` } });
     if (r.ok) { msg('tut-oa-msg', T('ok'), true); return { openalexKey: key }; }
     const body = await r.text();
     if (/key_not_activated/.test(body)) { msg('tut-oa-msg', T('notActivated'), false); return { openalexKey: key }; }

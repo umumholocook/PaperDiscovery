@@ -275,6 +275,9 @@ function openSettings() {
     <label>${t('sGH')}<input id="s-gh" type="password" autocomplete="off" value="${esc(settings.githubToken)}"><small>${t('sGHHelp')}</small></label>
     <div class="row"><label>${t('sRepo')}<input id="s-repo" value="${esc(settings.syncRepo)}"><small>${t('sRepoHelp')}</small></label>
       <label>${t('sBranch')}<input id="s-branch" value="${esc(settings.syncBranch)}"></label></div>
+    <label class="check"><input id="s-remember" type="checkbox" ${settings.rememberKeys ? 'checked' : ''}> ${t('sRemember')}<small>${t('sRememberHelp')}</small></label>
+    <p><button type="button" class="danger" id="s-forget">${t('sForget')}</button></p>
+    <hr>
     <div class="actions"><button type="button" id="s-export">${t('export')}</button>
       <label class="button">${t('import')}<input id="s-import" type="file" accept="application/json" hidden></label>
       <button type="button" id="s-sync">${t('syncNow')}</button></div>
@@ -282,6 +285,12 @@ function openSettings() {
     <div class="actions end"><button value="cancel">${t('close')}</button><button class="primary" id="s-save" value="save">${t('save')}</button></div>
   </form>`;
   $('#s-lang').value = settings.lang;
+  $('#s-forget').onclick = () => {
+    if (!confirm(t('sForgetConfirm'))) return;
+    settings = store.forgetKeys(settings); store.saveSettings(settings); oa.setOpenAlexKey('');
+    for (const id of ['#s-gk', '#s-oa', '#s-gh']) $(id).value = '';
+    $('#s-status').textContent = '✓ ' + t('sForgotten');
+  };
   $('#s-tut').onclick = () => { d.close(); activeId = TUTORIAL; render(); };
   $('#s-load').onclick = async () => {
     try { const ms = await listModels($('#s-gk').value.trim()); $('#s-models').innerHTML = ms.map(m => `<option value="${esc(m)}">`).join(''); $('#s-status').textContent = ms.join(', '); }
@@ -307,6 +316,7 @@ function applySettings() {
     ...settings, geminiKey: $('#s-gk').value.trim(), geminiModel: $('#s-model').value.trim() || 'gemini-2.5-flash',
     lang: $('#s-lang').value, openalexKey: $('#s-oa').value.trim(), githubToken: $('#s-gh').value.trim(),
     syncRepo: $('#s-repo').value.trim(), syncBranch: $('#s-branch').value.trim() || 'main',
+    rememberKeys: $('#s-remember').checked,
   };
   store.saveSettings(settings); setLang(settings.lang); oa.setOpenAlexKey(settings.openalexKey);
 }

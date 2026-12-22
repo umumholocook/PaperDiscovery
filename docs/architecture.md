@@ -26,7 +26,7 @@
 - `site/js/openalex.js`: OpenAlex client; the peer-review filter is `PEER_REVIEWED`.
 - `site/js/llm.js`: Gemini client with rate-limit retry.
 - `site/js/render.js`: section renderers; all untrusted text passes through `esc()`.
-- `site/js/store.js`: settings (localStorage), topics (IndexedDB), GitHub sync (`reviews/<id>.json`).
+- `site/js/store.js`: prefs and keys (see [decisions/0004](decisions/0004-key-storage.md)), topics (IndexedDB), GitHub sync (`reviews/<id>.json`).
 - `site/js/i18n.js`: UI strings, `en` and `zh-TW`.
 - `site/js/tutorial.js`: setup tutorial (Gemini, OpenAlex, GitHub sync keys) with inline Test & save;
   shown automatically when no Gemini key is set. OpenAlex keys can be requested by email via
