@@ -1,15 +1,17 @@
 # Project
 
 ## Goal
-A website for discovering research papers, hosted on GitHub Pages.
+A personal, free website that writes an AI-assisted literature review for a topic the owner
+enters: foundations, recent research, synthesis, and an outline, with only real, peer-reviewed,
+cited papers. Full requirements: [requirements.md](requirements.md).
 
 ## Status
-Initial scaffold only (2026-12-21). Requirements not yet defined.
+- 2026-12-21: scaffold deployed to https://umumholocook.github.io/PaperDiscovery/.
+- 2026-12-21: requirements captured. Architecture not yet chosen (see open questions).
 
 ## Open questions
-- Who is it for (just the owner, a team, the public)?
-- Which fields / sources (arXiv, Semantic Scholar, OpenAlex, PubMed, ...)?
-- What does "discovery" mean here: search, daily feeds, recommendations, citation graphs, AI summaries?
-- Is data fetched live in the browser, or pre-built on a schedule by GitHub Actions and served as static JSON?
-- Any personalization (saved papers, reading lists) and where it is stored (localStorage, the repo, an external service)?
-- Is any LLM involved, and if so where do keys live (never in `site/`)?
+- Which LLM runs the analysis, given "free": a free-tier API key in the browser, local Ollama,
+  a paid Claude key, or Claude Code running locally?
+- Output language: Traditional Chinese, English, or Chinese text with original English titles?
+- Where history is stored: browser only, or also synced into this repo (public repo means
+  public reviews)?
