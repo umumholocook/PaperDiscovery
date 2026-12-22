@@ -19,5 +19,23 @@
   `python3 -m http.server`, mirroring the Pages URL path so path bugs show up locally.
 - Manual deploy: Actions tab → "Deploy site to GitHub Pages" → Run workflow (`workflow_dispatch`).
 
-## Current state
-`site/index.html` is a placeholder. No framework chosen yet.
+## Code layout (no framework, no build step; native ES modules)
+- `site/index.html`, `site/css/app.css`: shell and styles (light/dark).
+- `site/js/app.js`: UI state, tabs, brief form, settings dialog, actions.
+- `site/js/pipeline.js`: brief → retrieve → screen → analyse → validate; all LLM prompts live here.
+- `site/js/openalex.js`: OpenAlex client; the peer-review filter is `PEER_REVIEWED`.
+- `site/js/llm.js`: Gemini client with rate-limit retry.
+- `site/js/render.js`: section renderers; all untrusted text passes through `esc()`.
+- `site/js/store.js`: settings (localStorage), topics (IndexedDB), GitHub sync (`reviews/<id>.json`).
+- `site/js/i18n.js`: UI strings, `en` and `zh-TW`.
+
+## Gotchas
+- OpenAlex: `search` costs ~$0.001, filter/list calls ~$0.0001; no-key budget is $0.10/day shared per IP.
+- A review makes ~10 Gemini calls (1 brief + ~5 screening batches + 4 sections); free-tier 429s are retried
+  using the API's `retryDelay`.
+- Topic status `running` left over from a closed tab is reset to an error on load.
+
+## Testing without a Gemini key
+Run the pipeline in Node with `fetch` stubbed for `generativelanguage` URLs (real OpenAlex), then drive the
+UI with puppeteer-core + local Chrome against `scripts/preview.sh`. Inject a topic with
+`(await import('./js/store.js')).putTopic(t)` from the page.

@@ -4,15 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Paper Discovery</title>
-  <style>
-    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-    body { max-width: 40rem; margin: 15vh auto; padding: 0 1.5rem; line-height: 1.6; }
-    h1 { margin-bottom: 0.25rem; }
-    p { color: GrayText; }
-  </style>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
 </head>
 <body>
-  <h1>Paper Discovery</h1>
-  <p>Coming soon.</p>
+  <header>
+    <h1>📚 Paper Discovery</h1>
+    <span id="sync" class="muted small"></span>
+    <button id="btn-settings" data-act="settings">⚙️ Settings</button>
+  </header>
+  <nav id="tabs"></nav>
+  <main id="main"><p class="muted">Loading…</p></main>
+  <dialog id="settings"></dialog>
+  <noscript>This site needs JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
