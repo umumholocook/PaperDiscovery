@@ -24,21 +24,22 @@
 - `site/js/app.js`: UI state, tabs, brief form, settings dialog, actions.
 - `site/js/pipeline.js`: brief → retrieve → screen → analyse → validate; all LLM prompts live here.
 - `site/js/openalex.js`: OpenAlex client; the peer-review filter is `PEER_REVIEWED`.
-- `site/js/llm.js`: Gemini client with rate-limit retry.
+- `site/js/llm.js`: Gemini and OpenRouter clients, provider selection, rate-limit retry
+  (see [decisions/0005](decisions/0005-gemini-or-openrouter.md)).
 - `site/js/render.js`: section renderers; all untrusted text passes through `esc()`.
 - `site/js/store.js`: prefs and keys (see [decisions/0004](decisions/0004-key-storage.md)), topics (IndexedDB), GitHub sync (`reviews/<id>.json`).
 - `site/js/i18n.js`: UI strings, `en` and `zh-TW`.
-- `site/js/tutorial.js`: setup tutorial (Gemini, OpenAlex, GitHub sync keys) with inline Test & save;
-  shown automatically when no Gemini key is set. OpenAlex keys can be requested by email via
+- `site/js/tutorial.js`: setup tutorial (Gemini or OpenRouter, OpenAlex, GitHub sync keys) with inline Test & save;
+  shown automatically when no AI key is set. OpenAlex keys can be requested by email via
   `POST https://api.openalex.org/api-keys` (user enters their own email; key works after they click the link).
 
 ## Gotchas
 - OpenAlex: `search` costs ~$0.001, filter/list calls ~$0.0001; no-key budget is $0.10/day shared per IP.
-- A review makes ~10 Gemini calls (1 brief + ~5 screening batches + 4 sections); free-tier 429s are retried
+- A review makes ~10 AI calls (1 brief + ~5 screening batches + 4 sections); free-tier 429s are retried
   using the API's `retryDelay`.
 - Topic status `running` left over from a closed tab is reset to an error on load.
 
-## Testing without a Gemini key
-Run the pipeline in Node with `fetch` stubbed for `generativelanguage` URLs (real OpenAlex), then drive the
+## Testing without an AI key
+Run the pipeline in Node with `fetch` stubbed for `generativelanguage` / `openrouter.ai` URLs (real OpenAlex), then drive the
 UI with puppeteer-core + local Chrome against `scripts/preview.sh`. Inject a topic with
 `(await import('./js/store.js')).putTopic(t)` from the page.

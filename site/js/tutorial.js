@@ -1,15 +1,22 @@
 // Setup tutorial: walks the user through getting each key, with inline test & save.
 import { t, lang } from './i18n.js';
-import { listModels } from './llm.js';
+import { listModels, checkOpenRouterKey } from './llm.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text || href.replace('https://', '')}</a>`;
 
 const TXT = {
   en: {
-    title: 'Setup tutorial', intro: 'Three free keys power this site. Each is stored only in this browser and is sent only to the service it belongs to. On a shared computer, turn off “Remember keys” in Settings. Steps 1–3 take about 5 minutes; step 4 is optional.',
-    s1: 'Google account', s1body: `You need a Google account to get a Gemini key. If you use Gmail you already have one. Otherwise create one at ${link('https://accounts.google.com/signup')}.`,
-    s2: 'Gemini API key (the AI)', s2steps: [
+    title: 'Setup tutorial', intro: 'This site needs one AI key (Gemini or OpenRouter) and works best with a free OpenAlex key. Each key is stored only in this browser and is sent only to the service it belongs to. On a shared computer, turn off “Remember keys” in Settings. Steps 1–2 take about 5 minutes; step 3 is optional.',
+    sAI: 'AI key: choose one', sAIintro: 'You need only one of these. If you add both, pick which one to use in Settings.',
+    orTitle: 'Option B: OpenRouter (many models, one key)', orSteps: [
+      `Create an account at ${link('https://openrouter.ai')}. No credit card is needed for free models.`,
+      `Open ${link('https://openrouter.ai/settings/keys')} and create an API key. <b>Set a credit limit</b> on it, so a leaked key can never spend more than that.`,
+      'Copy the key (it starts with <code>sk-or-</code>; it is shown only once), paste it below, and click <b>Test &amp; save</b>.',
+    ], orNote: 'Free models allow 50 requests a day (1,000 once you have bought $10 of credits); one review uses about 10. The site starts on a free model; pick another in Settings. Paid models are billed to your credits. Some free models may log or train on prompts, so avoid unpublished or confidential material.',
+    orLeft: 'free requests left today',
+    s1body: `You need a Google account to get a Gemini key. If you use Gmail you already have one. Otherwise create one at ${link('https://accounts.google.com/signup')}.`,
+    s2: 'Option A: Gemini (free, needs a Google account)', s2steps: [
       `Open ${link('https://aistudio.google.com/apikey')} and sign in with your Google account.`,
       'Accept the Google AI Studio terms the first time.',
       'Click <b>Create API key</b>. If asked for a project, let it create a default one.',
@@ -49,9 +56,16 @@ const TXT = {
     configured: 'configured',
   },
   'zh-TW': {
-    title: '設定教學', intro: '這個網站需要三把免費金鑰。金鑰只存在這個瀏覽器，且只會傳給對應的服務。共用電腦請在「設定」中關閉「記住金鑰」。步驟 1–3 約 5 分鐘，步驟 4 可略過。',
-    s1: 'Google 帳號', s1body: `取得 Gemini 金鑰需要 Google 帳號。有 Gmail 就已經有了；沒有的話到 ${link('https://accounts.google.com/signup')} 建立。`,
-    s2: 'Gemini API 金鑰（AI）', s2steps: [
+    title: '設定教學', intro: '這個網站需要一把 AI 金鑰（Gemini 或 OpenRouter），並建議加上免費的 OpenAlex 金鑰。金鑰只存在這個瀏覽器，且只會傳給對應的服務。共用電腦請在「設定」中關閉「記住金鑰」。步驟 1–2 約 5 分鐘，步驟 3 可略過。',
+    sAI: 'AI 金鑰：擇一即可', sAIintro: '以下只需要一把。兩把都填時，可在「設定」中選擇使用哪一個。',
+    orTitle: '方法 B：OpenRouter（一把金鑰，多種模型）', orSteps: [
+      `到 ${link('https://openrouter.ai')} 註冊帳號。使用免費模型不需信用卡。`,
+      `打開 ${link('https://openrouter.ai/settings/keys')} 建立 API 金鑰，並<b>設定額度上限（credit limit）</b>，即使金鑰外洩也不會超支。`,
+      '複製金鑰（開頭是 <code>sk-or-</code>，只會顯示一次），貼到下方並點 <b>測試並儲存</b>。',
+    ], orNote: '免費模型每天 50 次請求（累計購買 $10 額度後為 1,000 次），一份綜述約用 10 次。網站預設使用免費模型，可在「設定」中更換。付費模型會從你的額度扣款。部分免費模型可能記錄或用提示內容訓練，請避免輸入未發表或機密資料。',
+    orLeft: '次免費請求（今日剩餘）',
+    s1body: `取得 Gemini 金鑰需要 Google 帳號。有 Gmail 就已經有了；沒有的話到 ${link('https://accounts.google.com/signup')} 建立。`,
+    s2: '方法 A：Gemini（免費，需 Google 帳號）', s2steps: [
       `打開 ${link('https://aistudio.google.com/apikey')}，用 Google 帳號登入。`,
       '第一次使用時同意 Google AI Studio 條款。',
       '點 <b>Create API key</b>。若要求選擇專案，讓它建立預設專案即可。',
@@ -98,24 +112,28 @@ const done = ok => ok ? `<span class="badge ev-strong">✓ ${T('configured')}</s
 export function tutorialView(s) {
   return `<section class="card tutorial">
     <h2>📖 ${T('title')}</h2><p class="lead">${T('intro')}</p>
-    <div class="tstep"><h3><span class="num">1</span> ${T('s1')} ${done(!!s.geminiKey)}</h3><p>${T('s1body')}</p></div>
-    <div class="tstep"><h3><span class="num">2</span> ${T('s2')} ${done(!!s.geminiKey)}</h3>${steps(T('s2steps'))}
+    <div class="tstep"><h3><span class="num">1</span> ${T('sAI')}</h3><p>${T('sAIintro')}</p>
+      <h4>${T('s2')} ${done(!!s.geminiKey)}</h4><p>${T('s1body')}</p>${steps(T('s2steps'))}
       <div class="row form"><label>${t('sGemini')}<input id="tut-gk" type="password" autocomplete="off" value="${esc(s.geminiKey)}" placeholder="AIza…"></label>
       <button class="primary" data-act="tut-gemini">${T('test')}</button></div><div id="tut-gk-msg" class="msg"></div>
       <p class="muted small">${T('s2note')}</p>
-      <details class="restrict"><summary><b>🔒 ${T('rTitle')}</b></summary><p>${T('rIntro')}</p>${steps(T('rSteps').map(x => x.replace('{origin}', `<code>${esc(location.origin)}/*</code>`)))}<p class="muted small">${T('rNote')}</p></details></div>
-    <div class="tstep"><h3><span class="num">3</span> ${T('s3')} ${done(!!s.openalexKey)}</h3><p>${T('s3intro')}</p>
+      <details class="restrict"><summary><b>🔒 ${T('rTitle')}</b></summary><p>${T('rIntro')}</p>${steps(T('rSteps').map(x => x.replace('{origin}', `<code>${esc(location.origin)}/*</code>`)))}<p class="muted small">${T('rNote')}</p></details>
+      <h4>${T('orTitle')} ${done(!!s.openrouterKey)}</h4>${steps(T('orSteps'))}
+      <div class="row form"><label>${t('sOpenRouter')}<input id="tut-ork" type="password" autocomplete="off" value="${esc(s.openrouterKey)}" placeholder="sk-or-…"></label>
+      <button class="primary" data-act="tut-openrouter">${T('test')}</button></div><div id="tut-ork-msg" class="msg"></div>
+      <p class="muted small">${T('orNote')}</p></div>
+    <div class="tstep"><h3><span class="num">2</span> ${T('s3')} ${done(!!s.openalexKey)}</h3><p>${T('s3intro')}</p>
       <h4>${T('s3a')}</h4><p>${T('s3abody')}</p>
       <div class="row form"><label>${T('email')}<input id="tut-email" type="email" autocomplete="email"></label>
       <button data-act="tut-oa-email">${T('sendKey')}</button></div><div id="tut-email-msg" class="msg"></div>
       <h4>${T('s3b')}</h4>${steps(T('s3bsteps'))}
       <div class="row form"><label>${t('sOA')}<input id="tut-oa" type="password" autocomplete="off" value="${esc(s.openalexKey)}"></label>
       <button class="primary" data-act="tut-oa">${T('test')}</button></div><div id="tut-oa-msg" class="msg"></div></div>
-    <div class="tstep"><h3><span class="num">4</span> ${T('s4')} ${done(!!(s.githubToken && s.syncRepo))}</h3><p>${T('s4intro')}</p>${steps(T('s4steps'))}
+    <div class="tstep"><h3><span class="num">3</span> ${T('s4')} ${done(!!(s.githubToken && s.syncRepo))}</h3><p>${T('s4intro')}</p>${steps(T('s4steps'))}
       <div class="row form"><label>${t('sRepo')}<input id="tut-repo" value="${esc(s.syncRepo)}" placeholder="owner/PaperDiscovery-data"></label>
       <label>${t('sGH')}<input id="tut-gh" type="password" autocomplete="off" value="${esc(s.githubToken)}" placeholder="github_pat_…"></label>
       <button class="primary" data-act="tut-gh">${T('test')}</button></div><div id="tut-gh-msg" class="msg"></div></div>
-    <div class="tstep"><h3><span class="num">5</span> ${T('s5')}</h3><p>${T('s5body')}</p>
+    <div class="tstep"><h3><span class="num">4</span> ${T('s5')}</h3><p>${T('s5body')}</p>
       <button class="primary" data-act="tut-done">${T('done')}</button></div>
   </section>`;
 }
@@ -127,8 +145,17 @@ export const handlers = {
   async 'tut-gemini'() {
     const key = document.getElementById('tut-gk').value.trim();
     if (!key) return null;
-    try { const ms = await listModels(key); msg('tut-gk-msg', `${T('ok')} (${ms.length} models)`, true); return { geminiKey: key }; }
-    catch (e) { const m = e.message.match(/"message":\s*"([^"]+)"/); msg('tut-gk-msg', `${T('badKey')} ${m ? m[1] : e.message.slice(0, 120)}`, false); return null; }
+    try { const ms = await listModels('gemini', key); msg('tut-gk-msg', `${T('ok')} (${ms.length} models)`, true); return { geminiKey: key }; }
+    catch (e) { msg('tut-gk-msg', `${T('badKey')} ${e.message}`, false); return null; }
+  },
+  async 'tut-openrouter'() {
+    const key = document.getElementById('tut-ork').value.trim();
+    if (!key) return null;
+    try {
+      const left = (await checkOpenRouterKey(key)).free_model_daily_requests?.remaining;
+      msg('tut-ork-msg', T('ok') + (left === undefined ? '' : ` · ${left} ${T('orLeft')}`), true);
+      return { openrouterKey: key };
+    } catch (e) { msg('tut-ork-msg', `${T('badKey')} ${e.message}`, false); return null; }
   },
   async 'tut-oa'() {
     const key = document.getElementById('tut-oa').value.trim();

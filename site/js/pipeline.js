@@ -1,6 +1,6 @@
 // Review pipeline: brief -> retrieve -> screen -> analyse -> validate.
 import * as oa from './openalex.js';
-import { generateJSON } from './llm.js';
+import { generateJSON, activeLLM } from './llm.js';
 
 const THIS_YEAR = new Date().getFullYear();
 
@@ -36,7 +36,7 @@ Return JSON:
  "recentQueries": ["4-6 English queries for current research"]
 }
 Give 3-6 fields, including at least one less obvious cross-disciplinary angle when it is genuinely relevant. Queries must be specific (avoid single generic words).`;
-  const b = await generateJSON({ key: settings.geminiKey, model: settings.geminiModel, system, prompt });
+  const b = await generateJSON({ llm: activeLLM(settings), system, prompt });
   return {
     title: b.title || question.slice(0, 40), refinedQuestion: b.refinedQuestion || question, scope: b.scope || '',
     include: b.include || [], exclude: b.exclude || [],
@@ -117,8 +117,8 @@ Papers (id | title | year | journal | abstract excerpt):
 ${list}
 
 Return JSON: {"scores":[{"id":"W123","score":2,"field":"Ecology","why":"..."}]} with one entry per paper.`;
-    const r = await generateJSON({ key: settings.geminiKey, model: settings.geminiModel, system, prompt, onWait: s => log(`⏳ Gemini rate limit, waiting ${s}s…`) });
-    for (const s of r.scores || []) scores[s.id] = s;
+    const r = await generateJSON({ llm: activeLLM(settings), system, prompt, onWait: s => log(`⏳ ${activeLLM(settings).label} is busy or rate-limited, waiting ${s}s…`) });
+    for (const s of (Array.isArray(r) ? r : r.scores) || []) scores[s.id] = s;
   }
   for (const p of papers) {
     const s = scores[p.id] || { score: 0, why: '(not scored)' };
@@ -192,7 +192,7 @@ TASK: ${TASKS[section]}
 Return JSON exactly in this shape:
 ${SCHEMAS[section]}`;
   log(`✍️ Writing ${section}…`);
-  return generateJSON({ key: settings.geminiKey, model: settings.geminiModel, system, prompt, onWait: s => log(`⏳ Gemini rate limit, waiting ${s}s…`) });
+  return generateJSON({ llm: activeLLM(settings), system, prompt, onWait: s => log(`⏳ ${activeLLM(settings).label} is busy or rate-limited, waiting ${s}s…`) });
 }
 
 // ---------- Step 4: validate citations ----------
@@ -204,11 +204,12 @@ export function validateCitations(obj, validKeys) {
   });
   const walk = (v, k) => {
     if (typeof v === 'string') {
-      if (k === 'key' && !validKeys.has(v)) { removed.add(v); return null; }
+      if (k === 'key') { const key = v.match(/P\d+/)?.[0]; if (validKeys.has(key)) return key; removed.add(v); return null; }
+      if (/^papers/.test(k || '')) return walk([v], k);
       return fixStr(v);
     }
     if (Array.isArray(v)) {
-      if (/^papers/.test(k || '')) return v.filter(x => { if (validKeys.has(x)) return true; removed.add(String(x)); return false; });
+      if (/^papers/.test(k || '')) return v.flatMap(x => String(x).match(/P\d+/g) || [String(x)]).filter(x => { if (validKeys.has(x)) return true; removed.add(x); return false; });
       return v.map(x => walk(x)).filter(x => x !== null);
     }
     if (v && typeof v === 'object') {
@@ -229,7 +230,7 @@ export async function runReview({ topic, settings, log, save }) {
   if (!papers.length) throw new Error('No candidate passed relevance screening. Edit the brief (broaden scope or queries) and re-run.');
   const valid = new Set(papers.map(p => p.key));
   const run = {
-    at: new Date().toISOString(), cutoff, searchLog, poolSize: pool.length,
+    at: new Date().toISOString(), ai: `${activeLLM(settings).label} · ${activeLLM(settings).model}`, cutoff, searchLog, poolSize: pool.length,
     papers: papers.map(({ refs, related, ...p }) => p),
     rejected: pool.filter(p => !valid.has(p.key) || !papers.includes(p)).sort((a, b) => b.relevance - a.relevance || b.cites - a.cites).slice(0, 80)
       .map(p => ({ id: p.id, title: p.title, year: p.year, journal: p.journal, doi: p.doi, relevance: p.relevance, why: p.why })),

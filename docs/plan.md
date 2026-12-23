@@ -5,7 +5,7 @@ Status: approved 2026-12-21. Requirements: [requirements.md](requirements.md).
 ## Architecture
 - Static site on GitHub Pages; everything runs in the browser. No server.
 - Papers come only from **OpenAlex** (free, CORS-enabled, ~250M works, journal + citation data).
-- The LLM (**Gemini free tier**, key pasted into the browser) never names papers from memory.
+- The LLM (**Gemini or OpenRouter**, key pasted into the browser) never names papers from memory.
   It receives a numbered list of retrieved papers (`P1..Pn`) and may cite only those keys.
 - Code validates every citation against that list, removes unknown keys, and renders each kept
   citation with authors, year, journal and DOI link. See [decisions/0002](decisions/0002-retrieval-only-citations.md).

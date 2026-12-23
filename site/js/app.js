@@ -1,7 +1,7 @@
 import { t, setLang } from './i18n.js';
 import * as store from './store.js';
 import * as oa from './openalex.js';
-import { listModels } from './llm.js';
+import { listModels, activeProvider, PROVIDERS } from './llm.js';
 import { draftBrief, runReview } from './pipeline.js';
 import * as R from './render.js';
 import { tutorialView, handlers as tutHandlers } from './tutorial.js';
@@ -61,7 +61,7 @@ function render() {
 }
 
 function newView() {
-  return `${settings.geminiKey ? '' : `<div class="notice">🔑 ${t('needKeyTut')} <button class="primary" data-act="tutorial">📖 ${t('tutorial')}</button></div>`}
+  return `${activeProvider(settings) ? '' : `<div class="notice">🔑 ${t('needKeyTut')} <button class="primary" data-act="tutorial">📖 ${t('tutorial')}</button></div>`}
   ${topics.length ? '' : `<p class="lead">${t('welcome')}</p>`}
   <section class="card form">
     <h2>${t('askTitle')}</h2><p class="muted">${t('askHelp')}</p>
@@ -79,14 +79,15 @@ function topicView(tp) {
   const secs = [['brief', t('secBrief')], ['found', t('secFound')], ['recent', t('secRecent')], ['synth', t('secSynth')], ['outline', t('secOutline')], ['papers', t('secPapers')]];
   const c = R.makeCtx(tp.run);
   const s = tp.run.sections || {};
-  const body = {
+  let body;
+  try { body = {
     brief: () => briefSummary(tp),
     found: () => s.foundations ? R.foundations(s.foundations, c) : '',
     recent: () => s.recent ? R.recent(s.recent, c) : '',
     synth: () => s.synthesis ? R.synthesis(s.synthesis, c) : '',
     outline: () => s.outline ? R.outline(s.outline, c) : '',
     papers: () => papersView(tp),
-  }[sec]();
+  }[sec](); } catch (e) { body = `<div class="notice error">${t('badSection')} (${esc(e.message)})</div>`; }
   return `<div class="topic-head"><div><h2>${esc(tp.title)}</h2><p class="muted">${esc(tp.brief.refinedQuestion)}</p></div>
     <div class="actions"><button data-act="edit">${t('editRerun')}</button><button data-act="rerun">${t('rerun')}</button><button class="danger" data-act="delete">${t('del')}</button></div></div>
     ${errorBox(tp)}
@@ -151,7 +152,7 @@ function briefSummary(tp) {
     <p>${b.fields.map(f => `<span class="tag" title="${esc(f.angle)}">${esc(f.name)}</span>`).join(' ')}</p>
     ${(tp.seeds || []).length ? `<p>🌱 ${tp.seeds.map(s => esc(s.title)).join(' · ')}</p>` : ''}</section>
   <div class="notice">🛡️ ${t('peerNote')} ${removed ? `<b>${removed}</b> ${t('removed')}` : t('noneRemoved')}
-    <br>📚 ${r.poolSize} ${t('pool')} → ${r.papers.length} ${t('kept')} · ${new Date(r.at).toLocaleString()}</div>
+    <br>📚 ${r.poolSize} ${t('pool')} → ${r.papers.length} ${t('kept')} · ${new Date(r.at).toLocaleString()}${r.ai ? ` · 🤖 ${esc(r.ai)}` : ''}</div>
   <section class="card"><h3>${t('searchLog')}</h3><div class="tw"><table><thead><tr><th>${t('kind')}</th><th>${t('query')}</th><th>${t('filter')}</th><th>${t('matches')}</th><th>${t('taken')}</th></tr></thead><tbody>
     ${r.searchLog.map(l => `<tr><td>${esc(l.kind)}${l.field ? `<div class="tag">${esc(l.field)}</div>` : ''}</td><td>${esc(l.query)}</td><td class="muted small">${esc(l.filter)}${l.sort ? ` · ${esc(l.sort)}` : ''}</td><td>${(l.total || 0).toLocaleString()}</td><td>${l.taken}</td></tr>`).join('')}
   </tbody></table></div></section>`;
@@ -179,7 +180,7 @@ const findTopic = () => topics.find(x => x.id === activeId);
 async function doDraft() {
   const question = $('#q').value.trim();
   if (!question) return $('#q').focus();
-  if (!settings.geminiKey) { activeId = TUTORIAL; return render(); }
+  if (!activeProvider(settings)) { activeId = TUTORIAL; return render(); }
   const status = $('#new-status');
   const btn = document.querySelector('[data-act="draft"]');
   btn.disabled = true; btn.textContent = t('drafting');
@@ -202,7 +203,7 @@ async function doDraft() {
 }
 
 async function doRun(tp) {
-  if (!settings.geminiKey) return openSettings();
+  if (!activeProvider(settings)) return openSettings();
   busy.add(tp.id); tp.status = 'running'; tp.error = ''; tp.log = [];
   const log = msg => { tp.log.push(msg); if (activeId === tp.id) { const el = document.querySelector('.log'); if (el) { el.insertAdjacentHTML('beforeend', `<li>${esc(msg)}</li>`); el.lastElementChild.scrollIntoView({ block: 'nearest' }); } } };
   await save(tp); render();
@@ -242,11 +243,11 @@ document.addEventListener('click', async e => {
     case 'settings': return openSettings();
     case 'tutorial': activeId = TUTORIAL; render(); window.scrollTo(0, 0); return;
     case 'tut-done': activeId = null; render(); window.scrollTo(0, 0); return;
-    case 'tut-gemini': case 'tut-oa': case 'tut-oa-email': case 'tut-gh': {
+    case 'tut-gemini': case 'tut-openrouter': case 'tut-oa': case 'tut-oa-email': case 'tut-gh': {
       el.disabled = true;
       try {
         const patch = await tutHandlers[el.dataset.act]();
-        if (patch) { settings = { ...settings, ...patch }; store.saveSettings(settings); oa.setOpenAlexKey(settings.openalexKey); if (patch.githubToken) pullRemote(); }
+        if (patch) { store.saveSettings({ ...settings, ...patch }); settings = store.loadSettings(); oa.setOpenAlexKey(settings.openalexKey); if (patch.githubToken) pullRemote(); }
       } catch (err) { alert(err.message); }
       el.disabled = false; return;
     }
@@ -261,14 +262,24 @@ document.addEventListener('click', async e => {
 });
 
 // ---------- settings ----------
+const providerFields = (p, id, label, help) => `<div class="provider">
+    <label>${label}<input id="${id}" type="password" autocomplete="off" value="${esc(settings[PROVIDERS[p].keyField])}"><small>${help}</small></label>
+    <div class="row"><label>${PROVIDERS[p].label} ${t('sModel')}<input id="s-${p}-model" value="${esc(settings[PROVIDERS[p].modelField])}"></label>
+      <button type="button" data-load="${p}">${t('sLoadModels')}</button></div>
+    <select id="s-${p}-pick" aria-label="${PROVIDERS[p].label} ${t('sModel')}" hidden></select><div id="s-${p}-msg" class="small error"></div></div>`;
+
 function openSettings() {
   const d = $('#settings');
   d.innerHTML = `<form method="dialog" class="form">
     <h2>⚙️ ${t('settings')}</h2>
     <p><button type="button" value="cancel" id="s-tut">📖 ${t('tutorial')}</button></p>
-    <label>${t('sGemini')}<input id="s-gk" type="password" autocomplete="off" value="${esc(settings.geminiKey)}"><small>${t('sGeminiHelp')}</small></label>
-    <div class="row"><label>${t('sModel')}<input id="s-model" list="s-models" value="${esc(settings.geminiModel)}"><datalist id="s-models"></datalist></label>
-      <button type="button" id="s-load">${t('sLoadModels')}</button></div>
+    <h3>${t('sAI')}</h3><p class="muted small">${t('sAIHelp')}</p>
+    ${providerFields('gemini', 's-gk', t('sGemini'), t('sGeminiHelp'))}
+    ${providerFields('openrouter', 's-ork', t('sOpenRouter'), t('sOpenRouterHelp'))}
+    <fieldset id="s-provider"><legend>${t('sUse')}</legend>${Object.entries(PROVIDERS).map(([k, p]) =>
+      `<label class="check"><input type="radio" name="provider" value="${k}"> ${p.label}</label>`).join('')}</fieldset>
+    <p id="s-active" class="small"></p>
+    <hr>
     <label>${t('sLang')}<select id="s-lang"><option value="en">English</option><option value="zh-TW">繁體中文</option></select></label>
     <label>${t('sOA')}<input id="s-oa" type="password" autocomplete="off" value="${esc(settings.openalexKey)}"><small>${t('sOAHelp')}</small></label>
     <hr>
@@ -288,14 +299,39 @@ function openSettings() {
   $('#s-forget').onclick = () => {
     if (!confirm(t('sForgetConfirm'))) return;
     settings = store.forgetKeys(settings); store.saveSettings(settings); oa.setOpenAlexKey('');
-    for (const id of ['#s-gk', '#s-oa', '#s-gh']) $(id).value = '';
+    for (const id of ['#s-gk', '#s-ork', '#s-oa', '#s-gh']) $(id).value = '';
+    showProvider();
     $('#s-status').textContent = '✓ ' + t('sForgotten');
   };
   $('#s-tut').onclick = () => { d.close(); activeId = TUTORIAL; render(); };
-  $('#s-load').onclick = async () => {
-    try { const ms = await listModels($('#s-gk').value.trim()); $('#s-models').innerHTML = ms.map(m => `<option value="${esc(m)}">`).join(''); $('#s-status').textContent = ms.join(', '); }
-    catch (err) { $('#s-status').textContent = err.message; }
+  // The chooser matters only when both keys are filled in; otherwise the one with a key is used.
+  let choice = activeProvider(settings) || 'gemini';
+  const showProvider = () => {
+    const s = { provider: choice, geminiKey: $('#s-gk').value.trim(), openrouterKey: $('#s-ork').value.trim() };
+    const active = activeProvider(s);
+    $('#s-provider').hidden = !(s.geminiKey && s.openrouterKey);
+    d.querySelectorAll('[name="provider"]').forEach(r => { r.checked = r.value === active; });
+    $('#s-active').textContent = active ? `🤖 ${t('sActive')}: ${PROVIDERS[active].label}` : `🔑 ${t('sNoAI')}`;
   };
+  d.querySelectorAll('[name="provider"]').forEach(r => { r.onchange = () => { choice = r.value; showProvider(); }; });
+  $('#s-gk').oninput = $('#s-ork').oninput = showProvider;
+  showProvider();
+  d.querySelectorAll('[data-load]').forEach(btn => {
+    btn.onclick = async () => {
+      const p = btn.dataset.load, out = $(`#s-${p}-msg`);
+      btn.disabled = true; out.textContent = '…';
+      try {
+        const ms = await listModels(p, $('#s-gk').value.trim());
+        const sel = $(`#s-${p}-pick`);
+        const opts = list => list.map(m => `<option value="${esc(m.id)}">${esc(m.id)}${m.note && !m.free ? ` (${esc(m.note)})` : ''}</option>`).join('');
+        const free = ms.filter(m => m.free), rest = ms.filter(m => !m.free);
+        sel.innerHTML = `<option value="">${t('sPick')} (${ms.length})</option>` + (free.length ? `<optgroup label="${t('sFree')}">${opts(free)}</optgroup><optgroup label="${t('sPaid')}">${opts(rest)}</optgroup>` : opts(rest));
+        sel.hidden = false; out.textContent = '';
+        sel.onchange = () => { if (sel.value) $(`#s-${p}-model`).value = sel.value; };
+      } catch (err) { out.textContent = err.message; }
+      btn.disabled = false;
+    };
+  });
   $('#s-export').onclick = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ topics }, null, 1)], { type: 'application/json' }));
@@ -313,7 +349,9 @@ function openSettings() {
 }
 function applySettings() {
   settings = {
-    ...settings, geminiKey: $('#s-gk').value.trim(), geminiModel: $('#s-model').value.trim() || 'gemini-2.5-flash',
+    ...settings, provider: document.querySelector('[name="provider"]:checked')?.value || settings.provider,
+    geminiKey: $('#s-gk').value.trim(), geminiModel: $('#s-gemini-model').value.trim() || PROVIDERS.gemini.defaultModel,
+    openrouterKey: $('#s-ork').value.trim(), openrouterModel: $('#s-openrouter-model').value.trim() || PROVIDERS.openrouter.defaultModel,
     lang: $('#s-lang').value, openalexKey: $('#s-oa').value.trim(), githubToken: $('#s-gh').value.trim(),
     syncRepo: $('#s-repo').value.trim(), syncBranch: $('#s-branch').value.trim() || 'main',
     rememberKeys: $('#s-remember').checked,
@@ -325,7 +363,7 @@ function applySettings() {
 (async () => {
   topics = await store.listTopics();
   for (const tp of topics) if (tp.status === 'running') { tp.status = tp.run?.sections?.foundations ? 'done' : 'brief'; tp.error = 'Interrupted (page was closed during the run). Re-run to finish.'; await store.putTopic(tp); }
-  activeId = topics.at(-1)?.id ?? (settings.geminiKey ? null : TUTORIAL);
+  activeId = topics.at(-1)?.id ?? (activeProvider(settings) ? null : TUTORIAL);
   render();
   pullRemote();
 })();

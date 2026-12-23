@@ -1,6 +1,6 @@
 # 0003: Gemini free tier from the browser; history in IndexedDB with optional GitHub sync
 
-Date: 2026-12-21 · Status: accepted
+Date: 2026-12-21 · Status: accepted; LLM choice extended by [0005](0005-gemini-or-openrouter.md)
 
 ## Decision
 - LLM: Google Gemini API called directly from the browser with the user's own free-tier key, stored
